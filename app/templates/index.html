@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section id="view-catalog" class="view-section">
+    <div class="hero-banner">
+        <div>
+            <p class="hero-eyebrow">Curated Hardware &amp; Workspace Goods</p>
+            <h1>Modern essentials, engineered for daily craft.</h1>
+            <p class="hero-subtitle">
+                Browse the live catalog, add items to your persistent cart, and complete checkout via our REST API.
+            </p>
+        </div>
+        <div class="hero-stats">
+            <div class="stat-card">
+                <span class="stat-value" id="hero-product-count">{{ initial_products|length }}</span>
+                <span class="stat-label">Featured Products</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value">{{ categories|length }}</span>
+                <span class="stat-label">Categories</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="catalog-toolbar">
+        <div class="search-box">
+            <input type="search" id="search-input" placeholder="Search by product name, SKU, or description..." aria-label="Search products">
+        </div>
+        <div class="filter-controls">
+            <select id="sort-select" aria-label="Sort products">
+                <option value="newest">Newest Arrivals</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="name_asc">Name: A to Z</option>
+            </select>
+            <label class="checkbox-label">
+                <input type="checkbox" id="in-stock-checkbox">
+                <span>In stock only</span>
+            </label>
+        </div>
+    </div>
+
+    <div class="category-chips" id="category-chips">
+        <button type="button" class="chip active" data-category="">All Categories</button>
+        {% for category in categories %}
+        <button type="button" class="chip" data-category="{{ category.slug }}">{{ category.name }}</button>
+        {% endfor %}
+    </div>
+
+    <div id="product-grid" class="product-grid">
+        {% for product in initial_products %}
+        <article class="product-card" data-product-id="{{ product.id }}">
+            <div class="product-image-wrap">
+                <img src="{{ product.image_url or '/static/images/product-fallback.svg' }}" alt="{{ product.name }}" loading="lazy">
+                {% if product.stock_quantity == 0 %}
+                <span class="stock-pill out">Out of Stock</span>
+                {% elif product.stock_quantity <= 5 %}
+                <span class="stock-pill low">Only {{ product.stock_quantity }} left</span>
+                {% endif %}
+            </div>
+            <div class="product-body">
+                <span class="product-category">{{ product.category.name if product.category else 'Catalog' }}</span>
+                <h3 class="product-title">{{ product.name }}</h3>
+                <p class="product-desc">{{ product.description }}</p>
+                <div class="product-footer">
+                    <span class="product-price">{{ product.price_display }}</span>
+                    <div class="product-actions">
+                        <button type="button" class="btn btn-outline btn-sm btn-view-product" data-id="{{ product.id }}">Details</button>
+                        <button type="button" class="btn btn-primary btn-sm btn-add-cart" data-id="{{ product.id }}" {% if product.stock_quantity == 0 %}disabled{% endif %}>
+                            Add to Cart
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <div id="catalog-pagination" class="pagination-bar"></div>
+</section>
+
+<section id="view-orders" class="view-section hidden">
+    <div class="section-header">
+        <div>
+            <h2>My Orders</h2>
+            <p class="muted">Track your purchases, shipping addresses, and fulfillment status.</p>
+        </div>
+        <button type="button" class="btn btn-outline" id="btn-refresh-orders">Refresh</button>
+    </div>
+    <div id="orders-list" class="orders-list"></div>
+</section>
+
+<section id="view-admin" class="view-section hidden">
+    <div class="section-header">
+        <div>
+            <h2>Store Administration</h2>
+            <p class="muted">Manage catalog categories, products, inventory levels, and customer order fulfillment.</p>
+        </div>
+    </div>
+
+    <div class="admin-grid">
+        <div class="panel">
+            <h3>Create Category</h3>
+            <form id="admin-category-form" class="stacked-form">
+                <label>
+                    <span>Category Name</span>
+                    <input type="text" name="name" required minlength="2" placeholder="e.g., Audio Gear">
+                </label>
+                <label>
+                    <span>Description</span>
+                    <textarea name="description" rows="2" placeholder="Optional category summary"></textarea>
+                </label>
+                <button type="submit" class="btn btn-primary">Create Category</button>
+            </form>
+        </div>
+
+        <div class="panel">
+            <h3>Add Product</h3>
+            <form id="admin-product-form" class="stacked-form">
+                <div class="form-row">
+                    <label>
+                        <span>Product Name</span>
+                        <input type="text" name="name" required minlength="2" placeholder="Studio Monitor">
+                    </label>
+                    <label>
+                        <span>SKU</span>
+                        <input type="text" name="sku" required minlength="2" placeholder="ELEC-MON-009">
+                    </label>
+                </div>
+                <div class="form-row">
+                    <label>
+                        <span>Category</span>
+                        <select name="category_id" id="admin-product-category" required>
+                            {% for category in categories %}
+                            <option value="{{ category.id }}">{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
+                        <span>Price (USD)</span>
+                        <input type="number" name="price_dollars" step="0.01" min="0" required placeholder="49.99">
+                    </label>
+                    <label>
+                        <span>Stock</span>
+                        <input type="number" name="stock_quantity" min="0" required value="15">
+                    </label>
+                </div>
+                <label>
+                    <span>Image URL</span>
+                    <input type="text" name="image_url" value="/static/images/electronics.svg" placeholder="/static/images/electronics.svg">
+                </label>
+                <label>
+                    <span>Description</span>
+                    <textarea name="description" rows="2" placeholder="Product features and specifications"></textarea>
+                </label>
+                <button type="submit" class="btn btn-primary">Create Product</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="panel mt-lg">
+        <div class="panel-header">
+            <h3>Inventory Management</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-admin-refresh-products">Refresh</button>
+        </div>
+        <div id="admin-products-table" class="table-wrap"></div>
+    </div>
+
+    <div class="panel mt-lg">
+        <div class="panel-header">
+            <h3>All Customer Orders</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-admin-refresh-orders">Refresh</button>
+        </div>
+        <div id="admin-orders-table" class="table-wrap"></div>
+    </div>
+</section>
+
+<!-- Slide-over Cart Drawer -->
+<aside id="cart-drawer" class="drawer hidden" aria-hidden="true">
+    <div class="drawer-backdrop" id="cart-backdrop"></div>
+    <div class="drawer-panel">
+        <div class="drawer-header">
+            <h3>Shopping Cart</h3>
+            <button type="button" class="icon-btn" id="btn-close-cart" aria-label="Close Cart">&times;</button>
+        </div>
+        <div id="cart-items-container" class="drawer-body"></div>
+        <div class="drawer-footer">
+            <div class="cart-summary-row">
+                <span>Subtotal</span>
+                <strong id="cart-subtotal-display">$0.00</strong>
+            </div>
+            <div class="drawer-footer-actions">
+                <button type="button" class="btn btn-outline" id="btn-clear-cart">Clear Cart</button>
+                <button type="button" class="btn btn-primary" id="btn-open-checkout">Proceed to Checkout</button>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- Auth Modal -->
+<div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-backdrop" data-close-modal="auth-modal"></div>
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="auth-modal-title">Sign In</h3>
+            <button type="button" class="icon-btn" data-close-modal="auth-modal">&times;</button>
+        </div>
+        <form id="auth-form" class="stacked-form">
+            <label id="auth-name-group" class="hidden">
+                <span>Full Name</span>
+                <input type="text" id="auth-full-name" placeholder="Alex Mercer">
+            </label>
+            <label>
+                <span>Email Address</span>
+                <input type="email" id="auth-email" required placeholder="you@example.com">
+            </label>
+            <label>
+                <span>Password</span>
+                <input type="password" id="auth-password" required minlength="8" placeholder="Minimum 8 characters">
+            </label>
+            <button type="submit" class="btn btn-primary" id="auth-submit-btn">Sign In</button>
+        </form>
+        <div class="demo-creds">
+            <p class="muted">Quick demo accounts:</p>
+            <div class="demo-btn-row">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-demo-customer"
+                    data-email="{{ demo_customer_email }}" data-password="{{ demo_customer_password }}">
+                    Fill Customer
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-demo-admin"
+                    data-email="{{ admin_email }}" data-password="{{ admin_password }}">
+                    Fill Admin
+                </button>
+            </div>
+        </div>
+        <p class="modal-switch">
+            <span id="auth-switch-prompt">Need an account?</span>
+            <button type="button" class="link-btn" id="btn-toggle-auth-mode">Create one</button>
+        </p>
+    </div>
+</div>
+
+<!-- Checkout Modal -->
+<div id="checkout-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="checkout-modal-title">
+    <div class="modal-backdrop" data-close-modal="checkout-modal"></div>
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="checkout-modal-title">Complete Checkout</h3>
+            <button type="button" class="icon-btn" data-close-modal="checkout-modal">&times;</button>
+        </div>
+        <form id="checkout-form" class="stacked-form">
+            <label>
+                <span>Recipient Full Name</span>
+                <input type="text" name="shipping_name" required minlength="2" placeholder="Alex Mercer">
+            </label>
+            <label>
+                <span>Street Address</span>
+                <input type="text" name="shipping_address" required minlength="5" placeholder="742 Evergreen Terrace">
+            </label>
+            <div class="form-row">
+                <label>
+                    <span>City</span>
+                    <input type="text" name="shipping_city" required minlength="2" placeholder="Seattle">
+                </label>
+                <label>
+                    <span>Postal Code</span>
+                    <input type="text" name="shipping_postal_code" required minlength="2" placeholder="98101">
+                </label>
+            </div>
+            <div class="form-row">
+                <label>
+                    <span>Country</span>
+                    <input type="text" name="shipping_country" required minlength="2" value="United States">
+                </label>
+                <label>
+                    <span>Payment Method</span>
+                    <select name="payment_method">
+                        <option value="card">Credit / Debit Card</option>
+                        <option value="bank_transfer">Bank Transfer</option>
+                        <option value="cash_on_delivery">Cash on Delivery</option>
+                    </select>
+                </label>
+            </div>
+            <label>
+                <span>Delivery Notes (Optional)</span>
+                <textarea name="notes" rows="2" placeholder="Leave at front desk"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Place Order</button>
+        </form>
+    </div>
+</div>
+
+<!-- Product Detail Modal -->
+<div id="product-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+    <div class="modal-backdrop" data-close-modal="product-modal"></div>
+    <div class="modal-card modal-lg">
+        <div class="modal-header">
+            <h3 id="product-modal-title">Product Details</h3>
+            <button type="button" class="icon-btn" data-close-modal="product-modal">&times;</button>
+        </div>
+        <div id="product-modal-body" class="product-detail-body"></div>
+    </div>
+</div>
+{% endblock %}
